@@ -1,0 +1,16 @@
+{% use "form_div_layout.html.twig" %}
+
+{# Suppress the automatic wrapping <div> that Symfony adds around each row
+   so our admin/form.html.twig controls the markup completely. #}
+{% block form_row %}
+    {{- form_errors(form) -}}
+    {{- form_widget(form) -}}
+{% endblock %}
+
+{% block form_errors %}
+    {% if errors|length > 0 %}
+        {% for error in errors %}
+            <p class="error">{{ error.message }}</p>
+        {% endfor %}
+    {% endif %}
+{% endblock %}

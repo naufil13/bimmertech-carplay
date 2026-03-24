@@ -1,0 +1,171 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Admin — Software Versions{% endblock %}
+
+{% block extra_style %}
+.admin-wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.admin-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+.admin-header h2 { margin: 0; }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+thead { background: #263238; color: #fff; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: middle; }
+tbody tr:nth-child(even) { background: #fafafa; }
+tbody tr:hover { background: #e3f2fd; }
+td.chip-na { color: #bbb; font-style: italic; }
+
+.badge {
+    display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: .75rem; font-weight: 600;
+}
+.badge-latest  { background: #e8f5e9; color: #2e7d32; }
+.badge-old     { background: #fff3e0; color: #e65100; }
+.badge-lci     { background: #e3f2fd; color: #1565c0; }
+.badge-std     { background: #f3e5f5; color: #6a1b9a; }
+.badge-cic     { background: #fce4ec; color: #880e4f; }
+.badge-nbt     { background: #e0f2f1; color: #00695c; }
+.badge-evo     { background: #fff8e1; color: #f57f17; }
+
+.actions { display: flex; gap: 6px; }
+
+/* Filter bar */
+.filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.filter-bar select, .filter-bar input {
+    padding: 7px 10px; border: 1px solid #bdbdbd; border-radius: 4px; font-size: .88rem;
+}
+
+/* Legend */
+.legend { font-size: .78rem; color: #757575; margin-top: 12px; }
+{% endblock %}
+
+{% block body %}
+<div class="admin-wrap">
+    <div class="admin-header">
+        <h2>Software Versions</h2>
+        <a class="btn btn-primary" href="{{ path('admin_new') }}">+ Add Version</a>
+    </div>
+
+    {% for msg in app.flashes('success') %}
+        <div class="flash flash-success">{{ msg }}</div>
+    {% endfor %}
+    {% for msg in app.flashes('error') %}
+        <div class="flash flash-error">{{ msg }}</div>
+    {% endfor %}
+
+    {# ── Filter / search ──────────────────────────────────────────────── #}
+    <div class="filter-bar">
+        <input type="text" id="filterText" placeholder="Search version or name…" oninput="applyFilter()" style="flex:1;min-width:180px;">
+        <select id="filterHw" onchange="applyFilter()">
+            <option value="">All HW types</option>
+            <option>CIC</option><option>NBT</option><option>EVO</option>
+        </select>
+        <select id="filterGen" onchange="applyFilter()">
+            <option value="">All generations</option>
+            <option value="0">Standard</option>
+            <option value="1">LCI</option>
+        </select>
+        <select id="filterLatest" onchange="applyFilter()">
+            <option value="">All statuses</option>
+            <option value="1">Latest only</option>
+            <option value="0">Older versions</option>
+        </select>
+    </div>
+
+    <div class="table-wrap">
+        <table id="versionsTable">
+            <thead>
+                <tr>
+                    <th>Product Name</th>
+                    <th>SW Version</th>
+                    <th>HW</th>
+                    <th>Gen</th>
+                    <th>Status</th>
+                    <th>ST Link</th>
+                    <th>GD Link</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for v in versions %}
+                <tr
+                    data-hw="{{ v.hwType }}"
+                    data-lci="{{ v.isLci ? '1' : '0' }}"
+                    data-latest="{{ v.isLatest ? '1' : '0' }}"
+                    data-text="{{ (v.name ~ ' ' ~ v.systemVersion)|lower }}"
+                >
+                    <td>{{ v.name }}</td>
+                    <td><code>{{ v.systemVersion }}</code></td>
+                    <td>
+                        <span class="badge badge-{{ v.hwType|lower }}">{{ v.hwType }}</span>
+                    </td>
+                    <td>
+                        {% if v.isLci %}
+                            <span class="badge badge-lci">LCI</span>
+                        {% else %}
+                            <span class="badge badge-std">Standard</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if v.isLatest %}
+                            <span class="badge badge-latest">✓ Latest</span>
+                        {% else %}
+                            <span class="badge badge-old">Older</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if v.stLink %}
+                            <a href="{{ v.stLink }}" target="_blank" title="{{ v.stLink }}">View ↗</a>
+                        {% else %}
+                            <span class="chip-na">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if v.gdLink %}
+                            <a href="{{ v.gdLink }}" target="_blank" title="{{ v.gdLink }}">View ↗</a>
+                        {% else %}
+                            <span class="chip-na">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="actions">
+                            <a class="btn btn-secondary btn-sm" href="{{ path('admin_edit', {id: v.id}) }}">Edit</a>
+                            <form method="POST" action="{{ path('admin_delete', {id: v.id}) }}"
+                                  onsubmit="return confirm('Delete this version?')">
+                                <input type="hidden" name="_token" value="{{ csrf_token('delete-' ~ v.id) }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="8" style="text-align:center;color:#999;padding:32px;">No versions found. <a href="{{ path('admin_new') }}">Add the first one</a>.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <p class="legend">
+        Total: <strong>{{ versions|length }}</strong> versions.
+        &nbsp;|&nbsp; <a href="{{ path('download_index') }}" target="_blank">View customer page ↗</a>
+    </p>
+</div>
+
+<script>
+function applyFilter() {
+    const text   = document.getElementById('filterText').value.toLowerCase();
+    const hw     = document.getElementById('filterHw').value;
+    const gen    = document.getElementById('filterGen').value;
+    const latest = document.getElementById('filterLatest').value;
+
+    document.querySelectorAll('#versionsTable tbody tr[data-hw]').forEach(row => {
+        const match =
+            (!text   || row.dataset.text.includes(text)) &&
+            (!hw     || row.dataset.hw === hw) &&
+            (!gen    || row.dataset.lci === gen) &&
+            (!latest || row.dataset.latest === latest);
+        row.style.display = match ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}
